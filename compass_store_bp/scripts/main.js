@@ -296,19 +296,20 @@ world.afterEvents.itemUse.subscribe((event) => {
 });
 
 /**
- * Give compass to players on spawn
+ * Give compass and starter emeralds to players on spawn
  */
 world.afterEvents.playerSpawn.subscribe((event) => {
     const player = event.player;
     
-    // Only give compass on initial spawn (when player first joins)
+    // Only give items on initial spawn (when player first joins)
     if (event.initialSpawn) {
         // Check if player already has a compass
         const hasCompass = countItems(player, "minecraft:compass") > 0;
         
         if (!hasCompass) {
             addItems(player, "minecraft:compass", 1);
-            player.sendMessage("§a§lWelcome!§r\n§7Use your compass to access the store!");
+            addItems(player, "minecraft:emerald", 10);
+            player.sendMessage("§a§lWelcome!§r\n§7You received a §ecompass§7 and §a10 emeralds§7.\n§7Use your compass to access the store!");
         }
     }
 });
