@@ -5,23 +5,27 @@ Essential server commands and utilities for teleportation, home management, and 
 ## Features
 
 ### 🏠 Home System
+
 - Set up to 3 personal home locations
 - Teleport to any saved home
 - List and manage your homes
 - Delete homes you no longer need
 
 ### 🌍 Spawn System
+
 - Server-wide spawn location
 - Teleport to spawn with cooldown (5 minutes)
 - Admin command to set spawn location
 
 ### 🚀 Teleport Requests (TPA)
+
 - Request to teleport to other players
 - Accept or deny incoming requests
 - Auto-expire after 60 seconds
 - Cooldown system (1 minute)
 
 ### ⏱️ Smart Teleportation
+
 - 3-second countdown before teleport
 - Cancel if player moves during countdown
 - Action bar countdown display
@@ -30,6 +34,7 @@ Essential server commands and utilities for teleportation, home management, and 
 ## Commands
 
 ### Home Commands
+
 ```
 /home                    - List all your homes
 /home set <name>        - Set a home at your current location
@@ -39,6 +44,7 @@ Essential server commands and utilities for teleportation, home management, and 
 ```
 
 **Examples:**
+
 ```
 /home set base          - Save your base location
 /home base              - Teleport to your base
@@ -46,12 +52,14 @@ Essential server commands and utilities for teleportation, home management, and 
 ```
 
 ### Spawn Commands
+
 ```
 /spawn                  - Teleport to server spawn (5 min cooldown)
 /setspawn              - Set spawn location (admin only)
 ```
 
 ### Teleport Request Commands
+
 ```
 /tpa <player>          - Request to teleport to a player
 /tpaccept              - Accept an incoming teleport request
@@ -59,6 +67,7 @@ Essential server commands and utilities for teleportation, home management, and 
 ```
 
 **Example Flow:**
+
 ```
 Player1: /tpa Player2
 Player2 sees: "Player1 wants to teleport to you! Accept: /tpaccept | Deny: /tpdeny"
@@ -106,7 +115,22 @@ Create or edit `world_behavior_packs.json`:
 
 Ensure "Beta APIs" are enabled in world experiments.
 
-### Step 4: Restart Server
+### Step 4: Enable Cheats/Commands
+
+**IMPORTANT:** Commands must be enabled for players to use the custom commands.
+
+**Option A: Server Properties (Dedicated Server)**
+Edit `server.properties` and set:
+```
+allow-cheats=true
+```
+
+**Option B: World Settings**
+In the world settings, enable "Cheats" or "Commands"
+
+**Note:** This doesn't give players traditional cheat commands - it only allows the custom `/home`, `/spawn`, and `/tpa` commands to work.
+
+### Step 5: Restart Server
 
 ```bash
 # Restart your Minecraft server
@@ -115,23 +139,28 @@ Ensure "Beta APIs" are enabled in world experiments.
 ## Admin Setup
 
 ### Setting Spawn
+
 1. Stand at the desired spawn location
 2. Run `/setspawn`
 3. Players can now use `/spawn` to teleport there
 
 ### Admin Permissions
+
 Players with the "admin" tag or op status can:
+
 - Set spawn location
 - (Future: manage other players' homes, bypass cooldowns)
 
 **Grant admin:**
+
 ```
 /tag PlayerName add admin
 ```
 
 ## Usage Examples
 
-### Player wants to save multiple locations:
+### Player wants to save multiple locations
+
 ```
 /home set farm          # At the farm
 /home set mine          # At the mining area
@@ -140,7 +169,8 @@ Players with the "admin" tag or op status can:
 /home farm              # Teleport to farm
 ```
 
-### Player wants to visit another player:
+### Player wants to visit another player
+
 ```
 /tpa Steve              # Request to teleport to Steve
 # Steve accepts with /tpaccept
@@ -148,7 +178,8 @@ Players with the "admin" tag or op status can:
 # Teleported!
 ```
 
-### Player wants to return to spawn:
+### Player wants to return to spawn
+
 ```
 /spawn                  # Teleport to spawn
 # 3 second countdown...
@@ -158,6 +189,7 @@ Players with the "admin" tag or op status can:
 ## How It Works
 
 ### Teleport Safety
+
 1. Player initiates teleport command
 2. 3-second countdown begins
 3. Action bar shows countdown
@@ -165,12 +197,14 @@ Players with the "admin" tag or op status can:
 5. After countdown, player teleports safely
 
 ### Cooldown System
+
 - Prevents spam and maintains server balance
 - Spawn: 5 minute cooldown
 - TPA: 1 minute cooldown
 - Cooldowns are per-player
 
 ### TPA Request Flow
+
 1. Sender uses `/tpa <player>`
 2. Cooldown check (1 minute)
 3. Request sent to target player
@@ -181,21 +215,25 @@ Players with the "admin" tag or op status can:
 ## Troubleshooting
 
 ### Commands not working
+
 - Ensure Beta APIs are enabled
 - Check behavior pack is loaded: Look for "Server Essentials" in server console
 - Verify world_behavior_packs.json has correct UUID
 
 ### Homes not saving between restarts
+
 - **Note:** Current version stores homes in memory only
 - Homes reset when server restarts
 - Future update will add persistent storage
 
 ### Teleport cancelled immediately
+
 - Check `cancelOnMove` config setting
 - Player must stand completely still during countdown
 - Even small movements cancel the teleport
 
 ### Cooldown too long/short
+
 - Edit CONFIG values in main.js
 - Times are in seconds
 - Restart server after changes
@@ -203,16 +241,19 @@ Players with the "admin" tag or op status can:
 ## Technical Details
 
 ### Data Storage
+
 - Homes: In-memory Map structure (resets on restart)
 - Cooldowns: In-memory with timestamp tracking
 - TPA requests: Temporary with auto-cleanup
 
 ### Performance
+
 - Teleport countdown runs every second (20 ticks)
 - Minimal performance impact
 - Suitable for 10-100+ players
 
 ### Future Enhancements
+
 - [ ] Persistent storage (save homes to disk)
 - [ ] /back command (return to last location)
 - [ ] /tpahere (request player teleport TO you)
