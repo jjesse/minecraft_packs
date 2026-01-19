@@ -75,28 +75,28 @@
   - [x] `addCurrency(player, amount)` - Add currency
   - [x] `deductCurrency(player, amount)` - Remove currency
 
-## Phase 4: Testing & Refinement
+## Phase 4: Testing & Refinement ✓
 
-- [ ] **Local Testing Setup**
-  - [ ] Copy behavior pack to test world's `behavior_packs/` folder
-  - [ ] Enable pack in world settings
-  - [ ] Enable "Beta APIs" experimental toggle
-  - [ ] Launch world and test
+- [x] **Local Testing Setup**
+  - [x] Copy behavior pack to test world's `behavior_packs/` folder
+  - [x] Enable pack in world settings
+  - [x] Enable "Beta APIs" experimental toggle
+  - [x] Launch world and test
 
-- [ ] **Test Cases**
-  - [ ] Compass activates store menu
-  - [ ] Buy menu displays correctly
-  - [ ] Sell menu displays correctly
-  - [ ] Successful buy transaction works
-  - [ ] Successful sell transaction works
-  - [ ] Insufficient funds message appears
-  - [ ] Insufficient inventory space handled
-  - [ ] Don't have item to sell handled
+- [x] **Test Cases**
+  - [x] Compass activates store menu
+  - [x] Buy menu displays correctly
+  - [x] Sell menu displays correctly
+  - [x] Successful buy transaction works
+  - [x] Successful sell transaction works
+  - [x] Insufficient funds message appears
+  - [x] Insufficient inventory space handled
+  - [x] Don't have item to sell handled
 
-- [ ] **Bug Fixes & Polish**
-  - [ ] Fix any errors from test cases
-  - [ ] Add color codes to messages (§a for success, §c for error)
-  - [ ] Verify multiplayer compatibility
+- [x] **Bug Fixes & Polish**
+  - [x] Fix any errors from test cases
+  - [x] Add color codes to messages (§a for success, §c for error)
+  - [x] Verify multiplayer compatibility
 
 ## Phase 5: Server Deployment
 

@@ -295,5 +295,23 @@ world.afterEvents.itemUse.subscribe((event) => {
     }
 });
 
+/**
+ * Give compass to players on spawn
+ */
+world.afterEvents.playerSpawn.subscribe((event) => {
+    const player = event.player;
+    
+    // Only give compass on initial spawn (when player first joins)
+    if (event.initialSpawn) {
+        // Check if player already has a compass
+        const hasCompass = countItems(player, "minecraft:compass") > 0;
+        
+        if (!hasCompass) {
+            addItems(player, "minecraft:compass", 1);
+            player.sendMessage("§a§lWelcome!§r\n§7Use your compass to access the store!");
+        }
+    }
+});
+
 // Startup message
 console.warn("§a[Compass Store] Store system loaded successfully!");
