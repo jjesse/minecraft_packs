@@ -33,60 +33,82 @@ Essential server commands and utilities for teleportation, home management, and 
 
 ## Commands
 
+**Two Ways to Use Commands:**
+
+1. **Item-Based (Easiest):** Use the §6Clock§r item to open a menu - no typing required!
+2. **Text Commands (Advanced):** Type `/scriptevent e:command` for quick access
+
+**Note:** Regular players should use the Clock menu. Text commands require operator permissions.
+
 ### Home Commands
 
+**Using the Clock (Recommended):**
+1. Right-click the Clock in your inventory
+2. Select "Homes"
+3. Choose: Set Home, Teleport to Home, or Delete Home
+
+**Using Text Commands (Ops only):**
 ```
-/home                    - List all your homes
-/home set <name>        - Set a home at your current location
-/home <name>            - Teleport to a home
-/home delete <name>     - Delete a home
-/home list              - List all your homes
+/scriptevent e:home                 - List all your homes
+/scriptevent e:home set <name>      - Set a home at your current location
+/scriptevent e:home <name>          - Teleport to a home
+/scriptevent e:home delete <name>   - Delete a home
 ```
 
 **Examples:**
-
 ```
-/home set base          - Save your base location
-/home base              - Teleport to your base
-/home delete oldbase    - Remove an old home
+/scriptevent e:home set base        - Save your base location
+/scriptevent e:home base            - Teleport to your base
+/scriptevent e:home delete oldbase  - Remove an old home
 ```
 
 ### Spawn Commands
 
+**Using the Clock:**
+1. Right-click the Clock
+2. Select "Spawn"
+
+**Using Text Commands (Ops only):**
 ```
-/spawn                  - Teleport to server spawn (5 min cooldown)
-/setspawn              - Set spawn location (admin only)
+/scriptevent e:spawn       - Teleport to server spawn (5 min cooldown)
+/scriptevent e:setspawn    - Set spawn location (admin only)
 ```
 
 ### Teleport Request Commands
 
+**Using the Clock:**
+1. Right-click the Clock
+2. Select "Teleport Requests"
+3. Choose: Send TPA Request, Accept Request, or Deny Request
+
+**Using Text Commands (Ops only):**
 ```
-/tpa <player>          - Request to teleport to a player
-/tpaccept              - Accept an incoming teleport request
-/tpdeny                - Deny an incoming teleport request
+/scriptevent e:tpa <player>   - Request to teleport to a player
+/scriptevent e:tpaccept       - Accept an incoming teleport request
+/scriptevent e:tpdeny         - Deny an incoming teleport request
 ```
 
 **Example Flow:**
-
 ```
-Player1: /tpa Player2
-Player2 sees: "Player1 wants to teleport to you! Accept: /tpaccept | Deny: /tpdeny"
-Player2: /tpaccept
+Player1: Opens Clock → Teleport Requests → Send TPA → Selects Player2
+Player2 sees: "Player1 wants to teleport to you!"
+Player2: Opens Clock → Teleport Requests → Accept Request
 Player1 teleports to Player2 after 3 second countdown
 ```
 
 ## Configuration
 
-Edit `server_essentials_bp/scripts/main.js` lines 9-16:
+Edit `server_essentials_bp/scripts/main.js` lines 9-17:
 
 ```javascript
 const CONFIG = {
-    maxHomes: 3,              // Maximum homes per player
-    spawnCooldown: 300,       // Spawn cooldown in seconds
-    tpaCooldown: 60,          // TPA cooldown in seconds
-    tpaExpireTime: 60,        // TPA request expires after X seconds
-    teleportDelay: 3,         // Countdown before teleport
-    cancelOnMove: true        // Cancel if player moves
+    maxHomes: 3,                      // Maximum homes per player
+    spawnCooldown: 300,               // Spawn cooldown in seconds
+    tpaCooldown: 60,                  // TPA cooldown in seconds
+    tpaExpireTime: 60,                // TPA request expires after X seconds
+    teleportDelay: 3,                 // Countdown before teleport
+    cancelOnMove: true,               // Cancel if player moves
+    activationItem: "minecraft:clock" // Item to open essentials menu
 };
 ```
 
@@ -136,13 +158,13 @@ In the world settings, enable "Cheats" or "Commands"
 # Restart your Minecraft server
 ```
 
-## Admin Setup
+### Admin Setup
 
 ### Setting Spawn
 
 1. Stand at the desired spawn location
-2. Run `/setspawn`
-3. Players can now use `/spawn` to teleport there
+2. Run `/scriptevent e:setspawn` (requires op)
+3. Players can now use the Clock → Spawn to teleport there
 
 ### Admin Permissions
 
@@ -161,30 +183,28 @@ Players with the "admin" tag or op status can:
 
 ### Player wants to save multiple locations
 
-```
-/home set farm          # At the farm
-/home set mine          # At the mining area
-/home set shop          # At the shopping district
-/home list              # See all 3 homes
-/home farm              # Teleport to farm
-```
+**Easy Way (Clock):**
+1. At the farm: Clock → Homes → Set Home → Enter "farm"
+2. At the mine: Clock → Homes → Set Home → Enter "mine"
+3. At the shop: Clock → Homes → Set Home → Enter "shop"
+4. View all: Clock → Homes (shows list)
+5. Teleport: Clock → Homes → Teleport to Home → Select "farm"
 
 ### Player wants to visit another player
 
-```
-/tpa Steve              # Request to teleport to Steve
-# Steve accepts with /tpaccept
-# 3 second countdown...
-# Teleported!
-```
+**Easy Way (Clock):**
+1. Player1: Clock → Teleport Requests → Send TPA Request → Select "Steve"
+2. Steve gets message notification
+3. Steve: Clock → Teleport Requests → Accept Request
+4. 3 second countdown...
+5. Player1 teleported!
 
 ### Player wants to return to spawn
 
-```
-/spawn                  # Teleport to spawn
-# 3 second countdown...
-# Teleported! (5 minute cooldown starts)
-```
+**Easy Way (Clock):**
+1. Clock → Spawn
+2. 3 second countdown...
+3. Teleported! (5 minute cooldown starts)
 
 ## How It Works
 
@@ -214,11 +234,18 @@ Players with the "admin" tag or op status can:
 
 ## Troubleshooting
 
-### Commands not working
+### Clock not opening menu
 
-- Ensure Beta APIs are enabled
+- Ensure Beta APIs are enabled in world experiments
 - Check behavior pack is loaded: Look for "Server Essentials" in server console
 - Verify world_behavior_packs.json has correct UUID
+- Try restarting the server
+
+### Text commands say "Incorrect permission level"
+
+- Text commands require operator permissions
+- Use the Clock menu instead (works for all players)
+- Or grant op with: `/op PlayerName`
 
 ### Homes not saving between restarts
 
@@ -264,9 +291,10 @@ Players with the "admin" tag or op status can:
 ## Version Information
 
 - **Pack Version**: 1.0.0
-- **Minecraft Version**: 1.20.0+
-- **@minecraft/server**: 1.8.0
+- **Minecraft Version**: 1.21.132+
+- **@minecraft/server**: 1.7.0
 - **@minecraft/server-ui**: 1.2.0
+- **Command System**: scriptevent (required for Bedrock Edition)
 
 ## Credits
 

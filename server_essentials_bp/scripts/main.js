@@ -1,4 +1,4 @@
-import { world, system } from "@minecraft/server";
+import { world, system, ItemStack } from "@minecraft/server";
 import { ActionFormData, ModalFormData } from "@minecraft/server-ui";
 
 // ===========================
@@ -11,7 +11,8 @@ const CONFIG = {
     tpaCooldown: 60,                // TPA cooldown in seconds (1 minute)
     tpaExpireTime: 60,              // TPA request expires after 60 seconds
     teleportDelay: 3,               // Seconds before teleport executes
-    cancelOnMove: true              // Cancel teleport if player moves
+    cancelOnMove: true,             // Cancel teleport if player moves
+    activationItem: "minecraft:clock"  // Item to open essentials menu (clock/watch)
 };
 
 // ===========================
@@ -373,91 +374,258 @@ function denyTpa(player) {
 }
 
 // ===========================
+// UI MENU SYSTEM
+// ===========================
+
+/**
+ * Show main essentials menu
+ */
+async function showMainMenu(player) {
+    const form = new ActionFormData()
+        .title("§l§6Server Essentials")
+        .body("§7Choose an option:")
+        .button("§2§lHomes\n§7Manage your homes", "textures/ui/home_button")
+        .button("§9§lSpawn\n§7Teleport to spawn", "textures/ui/worldsIcon")
+        .button("§d§lTeleport Requests\n§7TPA system", "textures/ui/dressing_room_skins");
+    
+    const response = await form.show(player);
+    
+    if (response.canceled) return;
+    
+    switch (response.selection) {
+        case 0: showHomesMenu(player); break;
+        case 1: teleportSpawn(player); break;
+        case 2: showTPAMenu(player); break;
+    }
+}
+
+/**
+ * Show homes management menu
+ */
+async function showHomesMenu(player) {
+    const homes = playerHomes.get(player.name) || {};
+    const homeNames = Object.keys(homes);
+    
+    const form = new ActionFormData()
+        .title("§l§2Homes")
+        .body(homeNames.length > 0 
+            ? `§7You have §a${homeNames.length}§7/§a${CONFIG.maxHomes}§7 homes:\n§e${homeNames.join(", ")}`
+            : `§7You have no homes set.\n§7Use §aSet Home§7 to create one.`)
+        .button("§a§lSet Home\n§7Save current location", "textures/ui/color_plus")
+        .button("§e§lTeleport to Home\n§7Go to a saved home", "textures/ui/send_icon")
+        .button("§c§lDelete Home\n§7Remove a home", "textures/ui/cancel");
+    
+    const response = await form.show(player);
+    
+    if (response.canceled) return;
+    
+    switch (response.selection) {
+        case 0: showSetHomeForm(player); break;
+        case 1: showTeleportHomeForm(player); break;
+        case 2: showDeleteHomeForm(player); break;
+    }
+}
+
+/**
+ * Show set home form
+ */
+async function showSetHomeForm(player) {
+    const homes = playerHomes.get(player.name) || {};
+    
+    if (Object.keys(homes).length >= CONFIG.maxHomes) {
+        player.sendMessage(`§c§lHome Limit!§r\n§7You can only have §e${CONFIG.maxHomes}§7 homes. Delete one first.`);
+        return;
+    }
+    
+    const form = new ModalFormData()
+        .title("§l§aSet Home")
+        .textField("§7Home Name:", "e.g., base, farm, mine");
+    
+    const response = await form.show(player);
+    
+    if (response.canceled) return;
+    
+    const homeName = response.formValues[0].toString().trim().toLowerCase();
+    
+    if (!homeName) {
+        player.sendMessage(`§c§lInvalid Name!§r\n§7Please enter a valid home name.`);
+        return;
+    }
+    
+    setHome(player, homeName);
+}
+
+/**
+ * Show teleport home form
+ */
+async function showTeleportHomeForm(player) {
+    const homes = playerHomes.get(player.name) || {};
+    const homeNames = Object.keys(homes);
+    
+    if (homeNames.length === 0) {
+        player.sendMessage(`§c§lNo Homes!§r\n§7You haven't set any homes yet.`);
+        return;
+    }
+    
+    const form = new ModalFormData()
+        .title("§l§eTeleport to Home")
+        .dropdown("§7Select a home:", homeNames);
+    
+    const response = await form.show(player);
+    
+    if (response.canceled) return;
+    
+    const selectedHome = homeNames[response.formValues[0]];
+    teleportHome(player, selectedHome);
+}
+
+/**
+ * Show delete home form
+ */
+async function showDeleteHomeForm(player) {
+    const homes = playerHomes.get(player.name) || {};
+    const homeNames = Object.keys(homes);
+    
+    if (homeNames.length === 0) {
+        player.sendMessage(`§c§lNo Homes!§r\n§7You haven't set any homes yet.`);
+        return;
+    }
+    
+    const form = new ModalFormData()
+        .title("§l§cDelete Home")
+        .dropdown("§7Select a home to delete:", homeNames);
+    
+    const response = await form.show(player);
+    
+    if (response.canceled) return;
+    
+    const selectedHome = homeNames[response.formValues[0]];
+    deleteHome(player, selectedHome);
+}
+
+/**
+ * Show TPA menu
+ */
+async function showTPAMenu(player) {
+    const onlinePlayers = world.getAllPlayers().filter(p => p.name !== player.name);
+    
+    if (onlinePlayers.length === 0) {
+        player.sendMessage(`§c§lNo Players!§r\n§7No other players are online.`);
+        return;
+    }
+    
+    const form = new ActionFormData()
+        .title("§l§dTeleport Requests")
+        .body("§7Request to teleport to another player:")
+        .button("§a§lSend TPA Request\n§7Request to teleport to someone", "textures/ui/send_icon")
+        .button("§e§lAccept Request\n§7Accept pending request", "textures/ui/check")
+        .button("§c§lDeny Request\n§7Deny pending request", "textures/ui/cancel");
+    
+    const response = await form.show(player);
+    
+    if (response.canceled) return;
+    
+    switch (response.selection) {
+        case 0: showSendTPAForm(player, onlinePlayers); break;
+        case 1: acceptTpa(player); break;
+        case 2: denyTpa(player); break;
+    }
+}
+
+/**
+ * Show send TPA form
+ */
+async function showSendTPAForm(player, onlinePlayers) {
+    const playerNames = onlinePlayers.map(p => p.name);
+    
+    const form = new ModalFormData()
+        .title("§l§aSend TPA Request")
+        .dropdown("§7Select a player:", playerNames);
+    
+    const response = await form.show(player);
+    
+    if (response.canceled) return;
+    
+    const targetPlayer = onlinePlayers[response.formValues[0]];
+    sendTpaRequest(player, targetPlayer);
+}
+
+// ===========================
 // COMMAND HANDLERS
 // ===========================
 
 /**
- * Parse and execute commands
+ * Parse and execute commands using system events
+ * Note: In Minecraft 1.21.132, we use system.afterEvents.scriptEventReceive
+ * Commands use short namespace "e:" for easier typing
  */
-world.beforeEvents.chatSend.subscribe((event) => {
-    const { sender: player, message } = event;
+system.afterEvents.scriptEventReceive.subscribe((event) => {
+    const { id, message, sourceEntity: player } = event;
     
-    // Check if message is a command
-    if (!message.startsWith("/")) return;
+    // Only handle our custom namespace (shortened to "e:")
+    if (!id.startsWith("e:")) return;
+    if (!player) return;
     
-    const args = message.slice(1).split(" ");
-    const command = args[0].toLowerCase();
+    // Extract command from event ID (e.g., "e:home" -> "home")
+    const command = id.substring("e:".length).toLowerCase();
+    const args = message ? message.split(" ").filter(a => a.length > 0) : [];
     
-    // Handle our custom commands
-    let handled = false;
+    console.warn(`[Server Essentials] Command: ${command}, Args: [${args.join(", ")}]`);
     
     // HOME COMMANDS
     if (command === "home") {
-        event.cancel = true;
-        handled = true;
-        
-        if (args.length === 1) {
+        if (args.length === 0) {
             listHomes(player);
-        } else if (args[1] === "set" && args.length === 3) {
-            setHome(player, args[2]);
-        } else if (args[1] === "delete" && args.length === 3) {
-            deleteHome(player, args[2]);
-        } else if (args[1] === "list") {
+        } else if (args[0] === "set" && args.length === 2) {
+            setHome(player, args[1]);
+        } else if (args[0] === "delete" && args.length === 2) {
+            deleteHome(player, args[1]);
+        } else if (args[0] === "list") {
             listHomes(player);
-        } else if (args.length === 2) {
-            teleportHome(player, args[1]);
+        } else if (args.length === 1) {
+            teleportHome(player, args[0]);
         } else {
             player.sendMessage(`§e§lHome Commands§r
-§7/home §a- List your homes
-§7/home set <name> §a- Set a home
-§7/home <name> §a- Teleport to home
-§7/home delete <name> §a- Delete a home
-§7/home list §a- List your homes`);
+§7/scriptevent e:home §a- List your homes
+§7/scriptevent e:home set <name> §a- Set a home
+§7/scriptevent e:home <name> §a- Teleport to home
+§7/scriptevent e:home delete <name> §a- Delete a home
+§7Or use a §eClock§7 to open the menu!`);
         }
     }
     
     // SPAWN COMMANDS
     else if (command === "spawn") {
-        event.cancel = true;
-        handled = true;
         teleportSpawn(player);
     }
     
     else if (command === "setspawn") {
-        event.cancel = true;
-        handled = true;
         setSpawn(player);
     }
     
     // TPA COMMANDS
     else if (command === "tpa") {
-        event.cancel = true;
-        handled = true;
-        
-        if (args.length === 2) {
-            const targetPlayer = world.getAllPlayers().find(p => p.name === args[1]);
+        if (args.length === 1) {
+            const targetPlayer = world.getAllPlayers().find(p => p.name === args[0]);
             if (!targetPlayer) {
-                player.sendMessage(`§c§lPlayer Not Found!§r\n§7Player §e${args[1]}§7 is not online.`);
+                player.sendMessage(`§c§lPlayer Not Found!§r\n§7Player §e${args[0]}§7 is not online.`);
             } else {
                 sendTpaRequest(player, targetPlayer);
             }
         } else {
             player.sendMessage(`§e§lTPA Commands§r
-§7/tpa <player> §a- Request to teleport to a player
-§7/tpaccept §a- Accept a teleport request
-§7/tpdeny §a- Deny a teleport request`);
+§7/scriptevent e:tpa <player> §a- Request to teleport to a player
+§7/scriptevent e:tpaccept §a- Accept a teleport request
+§7/scriptevent e:tpdeny §a- Deny a teleport request
+§7Or use a §eClock§7 to open the menu!`);
         }
     }
     
     else if (command === "tpaccept") {
-        event.cancel = true;
-        handled = true;
         acceptTpa(player);
     }
     
     else if (command === "tpdeny") {
-        event.cancel = true;
-        handled = true;
         denyTpa(player);
     }
 });
@@ -510,3 +678,61 @@ system.runInterval(() => {
 console.warn("§a[Server Essentials] Loaded successfully!");
 console.warn("§a[Server Essentials] Commands: /home, /spawn, /tpa, /tpaccept, /tpdeny");
 console.warn(`§a[Server Essentials] Config: ${CONFIG.maxHomes} max homes, ${CONFIG.spawnCooldown}s spawn cooldown`);
+
+// ===========================
+// ITEM-BASED UI ACTIVATION
+// ===========================
+
+/**
+ * Handle clock item use to open essentials menu
+ */
+world.afterEvents.itemUse.subscribe((event) => {
+    const { source: player, itemStack } = event;
+    
+    if (itemStack.typeId === CONFIG.activationItem) {
+        showMainMenu(player);
+    }
+});
+
+/**
+ * Give players a clock on spawn (first join or if they don't have one)
+ */
+world.afterEvents.playerSpawn.subscribe((event) => {
+    const { player, initialSpawn } = event;
+    
+    const inventory = player.getComponent("inventory");
+    if (!inventory || !inventory.container) return;
+    
+    // Check if player already has a clock
+    let hasClock = false;
+    for (let i = 0; i < inventory.container.size; i++) {
+        const item = inventory.container.getItem(i);
+        if (item && item.typeId === CONFIG.activationItem) {
+            hasClock = true;
+            break;
+        }
+    }
+    
+    // Give clock if they don't have one
+    if (!hasClock) {
+        const clock = new ItemStack(CONFIG.activationItem, 1);
+        clock.nameTag = "§6§lServer Essentials\n§7Right-click to open menu";
+        inventory.container.addItem(clock);
+        
+        // Only show welcome message on first spawn
+        if (initialSpawn) {
+            system.runTimeout(() => {
+                player.sendMessage(`§a§l━━━━━━━━━━━━━━━━━━━━━━━━━━━━━§r
+§6§lWelcome to the Server!§r
+§7You received a §eClock§7 - use it to:
+§a■ §7Set and teleport to homes
+§a■ §7Teleport to spawn
+§a■ §7Send teleport requests
+§a§l━━━━━━━━━━━━━━━━━━━━━━━━━━━━━`);
+            }, 40);
+        } else {
+            // Just a small notification on respawn
+            player.sendMessage(`§7A §eClock§7 has been added to your inventory.`);
+        }
+    }
+});
