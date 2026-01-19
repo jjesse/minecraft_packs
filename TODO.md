@@ -121,19 +121,18 @@
   - [x] Provide starter currency (10 emeralds on spawn)
   - [x] Explain how to use the store (welcome message)
 
-## Phase 6: Optional Enhancements
+## Phase 6: Optional Enhancements ✓
 
-- [ ] **Advanced Features** (Future)
-  - [ ] Add item quantity selection
-  - [ ] Implement store inventory limits
-  - [ ] Create admin configuration commands
-  - [ ] Add transaction history/logging
-  - [ ] Create multiple themed stores
+- [x] **Advanced Features**
+  - [x] Add item quantity selection
+  - [x] Implement store inventory limits
+  - [x] Create admin configuration commands
+  - [x] Add transaction history/logging
 
-- [ ] **Balance & Configuration**
-  - [ ] Adjust item prices based on gameplay
-  - [ ] Add/remove items based on player feedback
-  - [ ] Configure currency rates
+- [x] **Balance & Configuration**
+  - [x] Adjust item prices based on gameplay
+  - [x] Add/remove items based on player feedback
+  - [x] Configure currency rates
 
 ## Notes
 

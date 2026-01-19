@@ -7,9 +7,14 @@ A compass-activated store system for Minecraft Bedrock servers that allows playe
 - **Compass Activation**: Right-click a compass to open the store interface
 - **Buy System**: Purchase items from a curated store inventory
 - **Sell System**: Sell items back to the store for emeralds
+- **Quantity Selection**: Buy/sell multiple items at once with slider interface
+- **Store Inventory Limits**: Limited stock that depletes and restocks automatically every 30 minutes
+- **Admin Panel**: In-game management for admins (restock, view stock, adjust prices)
+- **Transaction Logging**: All purchases/sales logged to server console
 - **10 Available Items**: Diamonds, iron, gold, food, building materials, and more
-- **Smart Validation**: Checks for sufficient funds, inventory space, and item availability
+- **Smart Validation**: Checks for sufficient funds, inventory space, stock availability
 - **Color-Coded Messages**: Success (green) and error (red) messages
+- **Auto-Onboarding**: New players receive compass and 10 starter emeralds
 
 ## Prerequisites
 

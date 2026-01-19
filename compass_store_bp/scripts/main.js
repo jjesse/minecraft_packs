@@ -1,5 +1,5 @@
-import { world, ItemStack } from "@minecraft/server";
-import { ActionFormData } from "@minecraft/server-ui";
+import { world, ItemStack, system } from "@minecraft/server";
+import { ActionFormData, ModalFormData } from "@minecraft/server-ui";
 
 // ===========================
 // CONFIGURATION
@@ -8,23 +8,44 @@ import { ActionFormData } from "@minecraft/server-ui";
 // Currency: Using emeralds as the store currency
 const CURRENCY_ITEM = "minecraft:emerald";
 
-// Store inventory with items and their buy prices
+// Admin player names (can use /tag for more advanced permissions)
+const ADMINS = ["jjesse", "AdminName"]; // Add admin player names here
+
+// Store inventory with items, prices, and stock
 const STORE_ITEMS = [
-    { id: "minecraft:diamond", name: "Diamond", buyPrice: 10, sellPrice: 7 },
-    { id: "minecraft:iron_ingot", name: "Iron Ingot", buyPrice: 2, sellPrice: 1 },
-    { id: "minecraft:gold_ingot", name: "Gold Ingot", buyPrice: 3, sellPrice: 2 },
-    { id: "minecraft:bread", name: "Bread", buyPrice: 1, sellPrice: 0 },
-    { id: "minecraft:cooked_beef", name: "Cooked Beef", buyPrice: 2, sellPrice: 1 },
-    { id: "minecraft:arrow", name: "Arrow (x16)", buyPrice: 5, sellPrice: 3, quantity: 16 },
-    { id: "minecraft:oak_log", name: "Oak Log (x16)", buyPrice: 4, sellPrice: 2, quantity: 16 },
-    { id: "minecraft:cobblestone", name: "Cobblestone (x64)", buyPrice: 3, sellPrice: 1, quantity: 64 },
-    { id: "minecraft:glass", name: "Glass (x16)", buyPrice: 4, sellPrice: 2, quantity: 16 },
-    { id: "minecraft:ender_pearl", name: "Ender Pearl", buyPrice: 15, sellPrice: 10 }
+    { id: "minecraft:diamond", name: "Diamond", buyPrice: 10, sellPrice: 7, stock: 50, maxStock: 50 },
+    { id: "minecraft:iron_ingot", name: "Iron Ingot", buyPrice: 2, sellPrice: 1, stock: 200, maxStock: 200 },
+    { id: "minecraft:gold_ingot", name: "Gold Ingot", buyPrice: 3, sellPrice: 2, stock: 150, maxStock: 150 },
+    { id: "minecraft:bread", name: "Bread", buyPrice: 1, sellPrice: 0, stock: 300, maxStock: 300 },
+    { id: "minecraft:cooked_beef", name: "Cooked Beef", buyPrice: 2, sellPrice: 1, stock: 200, maxStock: 200 },
+    { id: "minecraft:arrow", name: "Arrow", buyPrice: 5, sellPrice: 3, quantity: 16, stock: 100, maxStock: 100 },
+    { id: "minecraft:oak_log", name: "Oak Log", buyPrice: 4, sellPrice: 2, quantity: 16, stock: 150, maxStock: 150 },
+    { id: "minecraft:cobblestone", name: "Cobblestone", buyPrice: 3, sellPrice: 1, quantity: 64, stock: 500, maxStock: 500 },
+    { id: "minecraft:glass", name: "Glass", buyPrice: 4, sellPrice: 2, quantity: 16, stock: 100, maxStock: 100 },
+    { id: "minecraft:ender_pearl", name: "Ender Pearl", buyPrice: 15, sellPrice: 10, stock: 20, maxStock: 20 }
 ];
+
+// Store restocks every 30 minutes (36000 ticks)
+const RESTOCK_INTERVAL = 36000;
 
 // ===========================
 // HELPER FUNCTIONS
 // ===========================
+
+/**
+ * Check if player is an admin
+ */
+function isAdmin(player) {
+    return ADMINS.includes(player.name) || player.hasTag("admin");
+}
+
+/**
+ * Log transaction to console
+ */
+function logTransaction(player, action, itemName, quantity, price) {
+    const timestamp = new Date().toISOString();
+    console.warn(`§e[Store Log] ${timestamp} | ${player.name} | ${action} | ${itemName} x${quantity} | ${price} emeralds`);
+}
 
 /**
  * Count how many of a specific item a player has
@@ -103,6 +124,24 @@ function deductCurrency(player, amount) {
     return removeItems(player, CURRENCY_ITEM, amount);
 }
 
+/**
+ * Find item in store by id
+ */
+function findStoreItem(itemId) {
+    return STORE_ITEMS.find(item => item.id === itemId);
+}
+
+/**
+ * Restock store inventory
+ */
+function restockStore() {
+    STORE_ITEMS.forEach(item => {
+        item.stock = item.maxStock;
+    });
+    world.sendMessage("§a§lStore Restocked!§r\n§7All items are back in stock!");
+    console.warn("[Store] Inventory restocked to maximum levels");
+}
+
 // ===========================
 // STORE UI FUNCTIONS
 // ===========================
@@ -117,6 +156,11 @@ function showMainStoreMenu(player) {
         .button("§a§lBuy Items\n§rPurchase items with emeralds", "textures/items/emerald")
         .button("§e§lSell Items\n§rSell items for emeralds", "textures/items/gold_ingot");
     
+    // Add admin button if player is admin
+    if (isAdmin(player)) {
+        form.button("§c§lAdmin Panel\n§rManage store settings", "textures/items/command_block");
+    }
+    
     form.show(player).then(response => {
         if (response.canceled) return;
         
@@ -124,6 +168,8 @@ function showMainStoreMenu(player) {
             showBuyMenu(player);
         } else if (response.selection === 1) {
             showSellMenu(player);
+        } else if (response.selection === 2 && isAdmin(player)) {
+            showAdminMenu(player);
         }
     });
 }
@@ -142,8 +188,9 @@ function showBuyMenu(player) {
     STORE_ITEMS.forEach(item => {
         const qty = item.quantity || 1;
         const qtyText = qty > 1 ? ` x${qty}` : "";
+        const stockText = `§7Stock: ${item.stock}`;
         form.button(
-            `§r${item.name}${qtyText}\n§aPrice: ${item.buyPrice} emeralds`,
+            `§r${item.name}${qtyText}\n§aPrice: ${item.buyPrice} emeralds | ${stockText}`,
             `textures/items/${item.id.replace("minecraft:", "")}`
         );
     });
@@ -159,9 +206,9 @@ function showBuyMenu(player) {
             return;
         }
         
-        // Process purchase
+        // Show quantity selection
         const selectedItem = STORE_ITEMS[response.selection];
-        handleBuyTransaction(player, selectedItem);
+        showQuantitySelection(player, selectedItem, "buy");
     });
 }
 
@@ -193,15 +240,94 @@ function showSellMenu(player) {
         if (response.canceled) return;
         
         // Check if "Back" button was pressed
-        if (response.selection === STORE_ITEMS.filter(i => i.sellPrice > 0).length) {
+        const sellableItems = STORE_ITEMS.filter(i => i.sellPrice > 0);
+        if (response.selection === sellableItems.length) {
             showMainStoreMenu(player);
             return;
         }
         
-        // Process sale
-        const sellableItems = STORE_ITEMS.filter(i => i.sellPrice > 0);
+        // Show quantity selection
         const selectedItem = sellableItems[response.selection];
-        handleSellTransaction(player, selectedItem);
+        showQuantitySelection(player, selectedItem, "sell");
+    });
+}
+
+/**
+ * Show quantity selection form
+ */
+function showQuantitySelection(player, item, type) {
+    const qty = item.quantity || 1;
+    const maxQty = type === "buy" ? Math.min(10, Math.floor(item.stock / qty)) : 10;
+    
+    const form = new ModalFormData()
+        .title(type === "buy" ? "§a§lBuy Items" : "§e§lSell Items")
+        .slider(`How many ${item.name} do you want to ${type}?`, 1, maxQty, 1, 1);
+    
+    form.show(player).then(response => {
+        if (response.canceled) {
+            // Go back to previous menu
+            if (type === "buy") {
+                showBuyMenu(player);
+            } else {
+                showSellMenu(player);
+            }
+            return;
+        }
+        
+        const quantity = response.formValues[0];
+        
+        if (type === "buy") {
+            handleBuyTransaction(player, item, quantity);
+        } else {
+            handleSellTransaction(player, item, quantity);
+        }
+    });
+}
+
+/**
+ * Show admin panel
+ */
+function showAdminMenu(player) {
+    const form = new ActionFormData()
+        .title("§c§lAdmin Panel")
+        .body("§7Manage store settings")
+        .button("§a§lRestock Store\n§rRefill all inventory", "textures/items/chest")
+        .button("§e§lView Stock Levels\n§rCheck current inventory", "textures/items/book")
+        .button("§c§lBack to Main Menu");
+    
+    form.show(player).then(response => {
+        if (response.canceled) return;
+        
+        if (response.selection === 0) {
+            restockStore();
+            showAdminMenu(player);
+        } else if (response.selection === 1) {
+            showStockLevels(player);
+        } else if (response.selection === 2) {
+            showMainStoreMenu(player);
+        }
+    });
+}
+
+/**
+ * Show current stock levels
+ */
+function showStockLevels(player) {
+    let stockInfo = "§7Current Stock Levels:\n\n";
+    
+    STORE_ITEMS.forEach(item => {
+        const percentage = Math.round((item.stock / item.maxStock) * 100);
+        const color = percentage > 50 ? "§a" : percentage > 20 ? "§e" : "§c";
+        stockInfo += `${color}${item.name}: ${item.stock}/${item.maxStock} (${percentage}%)\n`;
+    });
+    
+    const form = new ActionFormData()
+        .title("§e§lStock Levels")
+        .body(stockInfo)
+        .button("§c§lBack");
+    
+    form.show(player).then(response => {
+        showAdminMenu(player);
     });
 }
 
@@ -212,32 +338,48 @@ function showSellMenu(player) {
 /**
  * Handle buy transaction
  */
-function handleBuyTransaction(player, item) {
-    const price = item.buyPrice;
-    const quantity = item.quantity || 1;
+function handleBuyTransaction(player, item, quantity) {
+    const qty = item.quantity || 1;
+    const totalQty = qty * quantity;
+    const totalPrice = item.buyPrice * quantity;
+    
+    // Check store stock
+    if (item.stock < totalQty) {
+        player.sendMessage(`§c§lOut of Stock!§r\n§7The store only has §e${item.stock} ${item.name}§7 in stock.`);
+        showBuyMenu(player);
+        return;
+    }
     
     // Check if player has enough currency
-    if (!hasCurrency(player, price)) {
-        player.sendMessage(`§c§lInsufficient Funds!§r\n§7You need §a${price} emeralds§7 but only have §c${countItems(player, CURRENCY_ITEM)}§7.`);
+    if (!hasCurrency(player, totalPrice)) {
+        player.sendMessage(`§c§lInsufficient Funds!§r\n§7You need §a${totalPrice} emeralds§7 but only have §c${countItems(player, CURRENCY_ITEM)}§7.`);
+        showBuyMenu(player);
         return;
     }
     
     // Try to add item to inventory
-    if (!addItems(player, item.id, quantity)) {
+    if (!addItems(player, item.id, totalQty)) {
         player.sendMessage(`§c§lInventory Full!§r\n§7You don't have enough space to purchase this item.`);
+        showBuyMenu(player);
         return;
     }
     
     // Deduct currency
-    if (!deductCurrency(player, price)) {
-        // This shouldn't happen since we checked, but just in case
+    if (!deductCurrency(player, totalPrice)) {
         player.sendMessage(`§c§lTransaction Failed!§r\n§7Could not deduct currency.`);
+        showBuyMenu(player);
         return;
     }
     
+    // Update stock
+    item.stock -= totalQty;
+    
+    // Log transaction
+    logTransaction(player, "BUY", item.name, quantity, totalPrice);
+    
     // Success!
-    const qtyText = quantity > 1 ? ` x${quantity}` : "";
-    player.sendMessage(`§a§lPurchase Successful!§r\n§7You bought §e${item.name}${qtyText}§7 for §a${price} emeralds§7.`);
+    const qtyText = totalQty > 1 ? ` x${totalQty}` : "";
+    player.sendMessage(`§a§lPurchase Successful!§r\n§7You bought §e${item.name}${qtyText}§7 for §a${totalPrice} emeralds§7.`);
     
     // Return to buy menu
     showBuyMenu(player);
@@ -246,33 +388,43 @@ function handleBuyTransaction(player, item) {
 /**
  * Handle sell transaction
  */
-function handleSellTransaction(player, item) {
-    const sellPrice = item.sellPrice;
-    const quantity = item.quantity || 1;
+function handleSellTransaction(player, item, quantity) {
+    const qty = item.quantity || 1;
+    const totalQty = qty * quantity;
+    const totalPrice = item.sellPrice * quantity;
     
     // Check if player has the item
-    if (countItems(player, item.id) < quantity) {
-        player.sendMessage(`§c§lInsufficient Items!§r\n§7You need §e${quantity} ${item.name}§7 to sell but don't have enough.`);
+    if (countItems(player, item.id) < totalQty) {
+        player.sendMessage(`§c§lInsufficient Items!§r\n§7You need §e${totalQty} ${item.name}§7 to sell but don't have enough.`);
+        showSellMenu(player);
         return;
     }
     
     // Remove item from inventory
-    if (!removeItems(player, item.id, quantity)) {
+    if (!removeItems(player, item.id, totalQty)) {
         player.sendMessage(`§c§lTransaction Failed!§r\n§7Could not remove items from inventory.`);
+        showSellMenu(player);
         return;
     }
     
     // Add currency
-    if (!addCurrency(player, sellPrice)) {
+    if (!addCurrency(player, totalPrice)) {
         player.sendMessage(`§c§lTransaction Failed!§r\n§7Your inventory is full. Items returned.`);
         // Return the items
-        addItems(player, item.id, quantity);
+        addItems(player, item.id, totalQty);
+        showSellMenu(player);
         return;
     }
     
+    // Update stock (items sold back to store increase stock)
+    item.stock = Math.min(item.stock + totalQty, item.maxStock);
+    
+    // Log transaction
+    logTransaction(player, "SELL", item.name, quantity, totalPrice);
+    
     // Success!
-    const qtyText = quantity > 1 ? ` x${quantity}` : "";
-    player.sendMessage(`§a§lSale Successful!§r\n§7You sold §e${item.name}${qtyText}§7 for §a${sellPrice} emeralds§7.`);
+    const qtyText = totalQty > 1 ? ` x${totalQty}` : "";
+    player.sendMessage(`§a§lSale Successful!§r\n§7You sold §e${item.name}${qtyText}§7 for §a${totalPrice} emeralds§7.`);
     
     // Return to sell menu
     showSellMenu(player);
@@ -314,5 +466,77 @@ world.afterEvents.playerSpawn.subscribe((event) => {
     }
 });
 
+/**
+ * Admin commands via script events
+ */
+system.afterEvents.scriptEventReceive.subscribe((event) => {
+    const { id, message, sourceEntity } = event;
+    
+    if (!sourceEntity || sourceEntity.typeId !== "minecraft:player") return;
+    const player = sourceEntity;
+    
+    if (!isAdmin(player)) {
+        player.sendMessage("§c§lAccess Denied!§r\n§7You don't have permission to use admin commands.");
+        return;
+    }
+    
+    // Format: /scriptevent store:command arguments
+    if (id === "store:restock") {
+        restockStore();
+        player.sendMessage("§a§lStore restocked successfully!");
+    } else if (id === "store:setprice") {
+        // Format: /scriptevent store:setprice diamond 15
+        const args = message.split(" ");
+        if (args.length < 2) {
+            player.sendMessage("§cUsage: /scriptevent store:setprice <item> <price>");
+            return;
+        }
+        
+        const itemName = args[0];
+        const newPrice = parseInt(args[1]);
+        
+        const item = STORE_ITEMS.find(i => i.name.toLowerCase() === itemName.toLowerCase());
+        if (!item) {
+            player.sendMessage(`§cItem "${itemName}" not found in store.`);
+            return;
+        }
+        
+        item.buyPrice = newPrice;
+        player.sendMessage(`§aSet ${item.name} price to ${newPrice} emeralds.`);
+        logTransaction(player, "ADMIN_SETPRICE", item.name, 0, newPrice);
+    } else if (id === "store:addstock") {
+        // Format: /scriptevent store:addstock diamond 10
+        const args = message.split(" ");
+        if (args.length < 2) {
+            player.sendMessage("§cUsage: /scriptevent store:addstock <item> <amount>");
+            return;
+        }
+        
+        const itemName = args[0];
+        const amount = parseInt(args[1]);
+        
+        const item = STORE_ITEMS.find(i => i.name.toLowerCase() === itemName.toLowerCase());
+        if (!item) {
+            player.sendMessage(`§cItem "${itemName}" not found in store.`);
+            return;
+        }
+        
+        item.stock = Math.min(item.stock + amount, item.maxStock);
+        player.sendMessage(`§aAdded ${amount} ${item.name} to store stock. Current: ${item.stock}/${item.maxStock}`);
+        logTransaction(player, "ADMIN_ADDSTOCK", item.name, amount, 0);
+    }
+});
+
+// ===========================
+// INITIALIZATION
+// ===========================
+
+// Auto-restock every 30 minutes
+system.runInterval(() => {
+    restockStore();
+}, RESTOCK_INTERVAL);
+
 // Startup message
 console.warn("§a[Compass Store] Store system loaded successfully!");
+console.warn("§a[Compass Store] Features: Quantity selection, Admin commands, Transaction logging, Inventory limits");
+console.warn("§a[Compass Store] Auto-restock interval: 30 minutes");
