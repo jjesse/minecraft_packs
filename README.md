@@ -148,6 +148,101 @@ Fill your inventory with items and try to buy something.
 **Don't Have Item:**
 Try to sell an item you don't have in your inventory.
 
+## Advanced Features
+
+### Quantity Selection
+
+Players can now buy or sell multiple items at once:
+
+1. Open the store with your compass
+2. Select Buy or Sell
+3. Choose an item
+4. A slider appears asking "How many do you want to buy/sell?"
+5. Select quantity (1-10)
+6. Confirm the transaction
+
+**Note:** Maximum purchase quantity is limited by available stock.
+
+### Store Inventory & Stock Limits
+
+Each item has limited stock that depletes as players purchase:
+
+- Stock levels are shown in the buy menu: "Stock: 50"
+- When stock runs low, you'll see "Out of Stock" messages
+- **Auto-Restock**: Store automatically refills every 30 minutes
+- Selling items back to the store increases stock (up to maximum)
+
+**Current Stock Levels:**
+- Diamonds: 50 max
+- Iron Ingots: 200 max
+- Ender Pearls: 20 max
+- (See full list in Available Items section)
+
+### Admin Panel
+
+Admins can access special store management features:
+
+**Who is an Admin?**
+- Players listed in the ADMINS array (edit `scripts/main.js` line 14)
+- Players with the "admin" tag: `/tag @s add admin`
+
+**Admin Panel Features:**
+1. Open store with compass
+2. Click "Admin Panel" button (only visible to admins)
+3. Options available:
+   - **Restock Store** - Instantly refill all items to max stock
+   - **View Stock Levels** - See current inventory with color-coded percentages (green >50%, yellow >20%, red <20%)
+
+**Admin Script Commands:**
+
+Restock the store manually:
+```
+/scriptevent store:restock
+```
+
+Change item prices:
+```
+/scriptevent store:setprice <item_name> <new_price>
+```
+Example: `/scriptevent store:setprice diamond 15`
+
+Add stock to specific items:
+```
+/scriptevent store:addstock <item_name> <amount>
+```
+Example: `/scriptevent store:addstock diamond 10`
+
+**Setting Up Admins:**
+
+Edit `compass_store_bp/scripts/main.js` line 14:
+```javascript
+const ADMINS = ["jjesse", "YourUsername", "AnotherAdmin"];
+```
+
+Or use tags in-game:
+```
+/tag PlayerName add admin
+```
+
+### Transaction Logging
+
+All store transactions are logged to the server console for monitoring:
+
+**Log Format:**
+```
+[Store Log] 2026-01-19T16:45:00.000Z | PlayerName | BUY | Diamond x5 | 50 emeralds
+[Store Log] 2026-01-19T16:45:30.000Z | PlayerName | SELL | Iron Ingot x10 | 10 emeralds
+```
+
+**What's Logged:**
+- All purchases and sales
+- Admin price changes
+- Admin stock additions
+- Manual restocks
+
+**Viewing Logs:**
+Check the terminal where `bedrock_server` is running, or view the server log file.
+
 ## Store Configuration
 
 Edit `compass_store_bp/scripts/main.js` to customize:
@@ -175,7 +270,22 @@ const STORE_ITEMS = [
 - `name`: Display name in the store
 - `buyPrice`: Cost to purchase (in emeralds)
 - `sellPrice`: Amount received when selling (0 = can't sell)
-- `quantity`: (optional) Amount given/required (default: 1)
+- `quantity`: (optional) Amount given/required per transaction (default: 1)
+- `stock`: Current available inventory
+- `maxStock`: Maximum inventory capacity
+
+### Adjusting Auto-Restock Interval
+
+Edit line 28 to change how often the store restocks:
+```javascript
+const RESTOCK_INTERVAL = 36000; // 30 minutes (in ticks, 20 ticks = 1 second)
+```
+
+Common intervals:
+- 10 minutes: `12000`
+- 30 minutes: `36000` (default)
+- 1 hour: `72000`
+- 2 hours: `144000`
 
 ## Available Items
 
@@ -270,11 +380,14 @@ grep "pack_id" world_behavior_packs.json
 - Multiple players can use the store simultaneously
 - Each player's transactions are independent
 - Currency is per-player (not shared)
-- No store inventory limits (infinite stock)
+- Store inventory is shared (stock depletes for all players)
+- Auto-restock runs server-wide every 30 minutes
 
 ### Player Onboarding
 
-Give new players:
+**Automatic:** New players receive a compass and 10 starter emeralds on first spawn.
+
+**Manual (if needed):**
 ```
 /give @p compass 1
 /give @p emerald 32
@@ -318,6 +431,11 @@ compass_store_bp/
 - **Minecraft Version**: 1.20.0+
 - **@minecraft/server**: 1.8.0
 - **@minecraft/server-ui**: 1.2.0
+
+## Additional Documentation
+
+- **[ENHANCEMENTS.md](ENHANCEMENTS.md)** - Detailed Phase 6 features documentation
+- **[TODO.md](TODO.md)** - Development progress and completed phases
 
 ## Support
 
